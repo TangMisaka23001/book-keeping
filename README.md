@@ -18,7 +18,7 @@ bookkeeping/
 │   ├── ledger-core.mjs       解析核心（CLI 与站点生成器共用）
 │   ├── build-site.mjs        把账本 + 台账渲染成静态页面
 │   ├── site/                 页面样式与脚本（styles.css / app.js）
-│   └── sync.sh               每日同步脚本（定时任务调用）
+│   └── sync.sh               同步脚本（记账后手动执行）
 ├── .github/workflows/pages.yml  push 后自动构建并发布 GitHub Pages
 └── README.md
 ```
@@ -78,16 +78,16 @@ node tools/build-site.mjs            # 生成静态页到 site/（本地预览�
 
 订阅、耗材和真实扣费记录会自动发布成静态页面（Wallos 风格深色主题）：
 
-- 订阅总览：https://blog.misakatang.xyz/book-keeping/
-- 耗材摊销：https://blog.misakatang.xyz/book-keeping/consumables.html
+- 订阅总览：https://tangmisaka23001.github.io/book-keeping/
+- 耗材摊销：https://tangmisaka23001.github.io/book-keeping/consumables.html
 
-（默认的 `tangmisaka23001.github.io/book-keeping/` 会 301 跳转到这个自定义域名。）
+（站点主地址就是 GitHub Pages 的 `github.io` 地址，不使用自定义域名。）
 
 ### 怎么更新
 
 > Pages 已启用（Source: GitHub Actions），之后不用再动仓库设置；动作跑完即可访问。
 
-每次 push 到 `main`（包括每日同步脚本的自动提交），GitHub Actions 会：
+每次 push 到 `main`（包括 `tools/sync.sh` 的自动提交），GitHub Actions 会：
 
 1. `node tools/ledger.mjs check` 校验账本——不配平会直接失败，**不会发布错误数据**；
 2. `node tools/build-site.mjs` 生成 `site/`（构建产物不入库，见 `.gitignore`）；

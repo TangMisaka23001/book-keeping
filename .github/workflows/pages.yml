@@ -27,7 +27,8 @@ jobs:
       - name: 安装 Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # 当前最新 LTS（Lithium）。与仓库根目录的 .nvmrc / package.json engines 保持一致。
+          node-version: 26
 
       - name: 校验账本（配平 / 账户 / 缺失金额）
         run: node tools/ledger.mjs check

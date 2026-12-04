@@ -1,0 +1,19 @@
+{
+  "name": "book-keeping",
+  "version": "1.0.0",
+  "private": true,
+  "description": "个人账本（Beancount 纯文本复式记账）+ Wallos 风格静态展示页",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check": "node tools/ledger.mjs check",
+    "report": "node tools/ledger.mjs report",
+    "balance": "node tools/ledger.mjs balance",
+    "list": "node tools/ledger.mjs list",
+    "build": "node tools/build-site.mjs",
+    "sync": "bash tools/sync.sh"
+  },
+  "license": "UNLICENSED"
+}

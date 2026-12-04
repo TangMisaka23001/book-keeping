@@ -20,6 +20,8 @@ bookkeeping/
 │   ├── site/                 页面样式与脚本（styles.css / app.js）
 │   └── sync.sh               同步脚本（记账后手动执行）
 ├── .github/workflows/pages.yml  push 后自动构建并发布 GitHub Pages
+├── .nvmrc                    Node 版本（最新 LTS = 26）
+├── package.json              engines + npm scripts（零依赖，无 lockfile）
 └── README.md
 ```
 
@@ -64,6 +66,10 @@ bookkeeping/
 
 ## 常用命令
 
+需要 **Node.js 26 LTS（Lithium）**——最新 LTS。版本声明在三处，保持一致：
+根目录 `.nvmrc`、`package.json` 的 `engines.node`、Actions 里的 `node-version`。
+用 nvm 的话 `nvm use` 会自动读取 `.nvmrc`。项目**零依赖**，不需要 `npm install`。
+
 ```bash
 cd /workspace/bookkeeping
 
@@ -72,6 +78,8 @@ node tools/ledger.mjs report 2026-11 # 某月收支报表
 node tools/ledger.mjs report         # 全部收支
 node tools/ledger.mjs balance        # 各账户余额
 node tools/build-site.mjs            # 生成静态页到 site/（本地预览用）
+
+npm run check                        # 以上命令都有同名 npm script（check/report/balance/list/build/sync）
 ```
 
 ## 静态展示页（GitHub Pages）

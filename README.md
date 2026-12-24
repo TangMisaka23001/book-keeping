@@ -13,6 +13,7 @@ bookkeeping/
 │   └── 2026-11.bean          交易：按月一个文件
 ├── subscriptions.md          订阅台账（页面数据源之一）
 ├── consumables.md            耗材台账（页面数据源之一）
+├── coffee.md                 咖啡豆台账（页面数据源之一）
 ├── tools/
 │   ├── ledger.mjs            本地校验 + 报表（替代 beancount 官方工具）
 │   ├── ledger-core.mjs       解析核心（CLI 与站点生成器共用）
@@ -84,10 +85,11 @@ npm run check                        # 以上命令都有同名 npm script（che
 
 ## 静态展示页（GitHub Pages）
 
-订阅、耗材和真实扣费记录会自动发布成静态页面（Wallos 风格深色主题）：
+订阅、耗材、咖啡豆和真实扣费记录会自动发布成静态页面（Wallos 风格深色主题）：
 
 - 订阅总览：https://tangmisaka23001.github.io/book-keeping/
 - 耗材摊销：https://tangmisaka23001.github.io/book-keeping/consumables.html
+- 咖啡豆：https://tangmisaka23001.github.io/book-keeping/coffee.html
 
 （站点主地址就是 GitHub Pages 的 `github.io` 地址，不使用自定义域名。）
 
@@ -101,7 +103,7 @@ npm run check                        # 以上命令都有同名 npm script（che
 2. `node tools/build-site.mjs` 生成 `site/`（构建产物不入库，见 `.gitignore`）；
 3. 上传产物并部署到 GitHub Pages。
 
-改 `subscriptions.md` / `consumables.md` / `transactions/*.bean` 后 push 即可，无需手工操作。
+改 `subscriptions.md` / `consumables.md` / `coffee.md` / `transactions/*.bean` 后 push 即可，无需手工操作。
 需要在 Actions 页面手动触发时，用 `workflow_dispatch`（Run workflow 按钮）。
 
 ### 本地预览

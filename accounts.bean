@@ -25,6 +25,7 @@
 2026-01-01 open Expenses:Housing           CNY   ; 住房（房租、物业、水电燃气）
 2026-01-01 open Expenses:Shopping          CNY   ; 购物（数码、衣物）
 2026-01-01 open Expenses:Consumables       CNY   ; 日用耗材（刀片、纸巾、洗护等可摊销）
+2026-01-01 open Expenses:Coffee            CNY   ; 咖啡豆（按包记录消耗速度与成本）
 2026-01-01 open Expenses:Subscription      CNY,USD,HKD ; 订阅（会员、软件、云服务）
 2026-01-01 open Expenses:Health            CNY   ; 医疗健康
 2026-01-01 open Expenses:Education         CNY   ; 学习（书、课程）

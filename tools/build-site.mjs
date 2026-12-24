@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 静态站点生成器：把账本（beancount）与两份台账（subscriptions.md / consumables.md）
+// 静态站点生成器：把账本（beancount）与三份台账（subscriptions.md / consumables.md / coffee.md）
 // 渲染成 Wallos 风格的静态页面，输出到 site/，供 GitHub Pages 发布。
 //
 // 用法：node tools/build-site.mjs
@@ -149,6 +149,14 @@ function parseAmount(raw) {
   m = s.match(/^([\d.,]+)([A-Z]{3})$/);
   if (m) return { amount: Number(m[1].replace(/,/g, "")), currency: m[2] };
   throw new Error(`无法解析金额「${raw}」（支持 ¥168 / $10 / 36 HKD 等写法）`);
+}
+
+function parseWeight(raw) {
+  const s = String(raw).replace(/\s+/g, "").replace(/,/g, "");
+  const m = s.match(/^([\d.]+)(kg|g|千克|克)$/i);
+  if (!m) throw new Error(`无法解析重量「${raw}」（支持 454g / 1kg）`);
+  const value = Number(m[1]);
+  return /kg|千克/i.test(m[2]) ? value * 1000 : value;
 }
 
 function parseBilling(raw) {
@@ -304,6 +312,63 @@ function loadConsumables(todayISO) {
   return { inUse, used };
 }
 
+// ---------- 咖啡豆数据 ----------
+
+function loadCoffee(todayISO) {
+  const file = "coffee.md";
+  const sections = parseMarkdownSections(file);
+  const inUseTable = findSection(sections, "在用", file);
+  const finishedTable = sections.find((s) => s.title.startsWith("已喝完"))?.table ?? { rows: [] };
+
+  const makeRow = (r) => {
+    const name = r["咖啡豆"];
+    const { amount, currency } = parseAmount(r["价格"]);
+    const date = r["购买日"];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`${file} 中「${name}」的购买日「${date}」不是 YYYY-MM-DD`);
+    const weightG = parseWeight(r["重量"]);
+    return {
+      name,
+      amount,
+      currency,
+      date,
+      weightG,
+      channel: r["渠道"],
+      note: r["备注"],
+      tone: toneClass(name),
+      monogram: monogram(name),
+    };
+  };
+
+  const inUse = inUseTable.rows.map((r) => {
+    const item = makeRow(r);
+    const days = Math.max(0, daysBetween(item.date, todayISO));
+    return {
+      ...item,
+      days,
+      perGram: item.weightG > 0 ? item.amount / item.weightG : 0,
+      dailyCost: days > 0 ? item.amount / days : item.amount,
+      dailyGrams: days > 0 ? item.weightG / days : item.weightG,
+    };
+  });
+
+  const finished = finishedTable.rows.map((r) => {
+    const item = makeRow(r);
+    const drankAt = r["喝完日"];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(drankAt)) throw new Error(`${file} 中「${item.name}」的喝完日「${drankAt}」不是 YYYY-MM-DD`);
+    const days = Math.max(0, daysBetween(item.date, drankAt));
+    return {
+      ...item,
+      drankAt,
+      days,
+      perGram: item.weightG > 0 ? item.amount / item.weightG : 0,
+      dailyCost: days > 0 ? item.amount / days : item.amount,
+      dailyGrams: days > 0 ? item.weightG / days : item.weightG,
+    };
+  });
+
+  return { inUse, finished };
+}
+
 // ---------- 账本支出记录 ----------
 
 const norm = (s) =>
@@ -332,6 +397,7 @@ function categoryOf(account) {
   if (account.startsWith("Expenses:Subscription")) return { label: "订阅", cls: "" };
   if (account.startsWith("Expenses:Phone")) return { label: "通信", cls: "phone" };
   if (account.startsWith("Expenses:Consumables")) return { label: "耗材", cls: "consumable" };
+  if (account.startsWith("Expenses:Coffee")) return { label: "咖啡豆", cls: "coffee" };
   return { label: account.split(":").pop(), cls: "" };
 }
 
@@ -474,6 +540,7 @@ function header(active) {
         <nav class="nav">
           ${nav("index.html", "订阅", active === "subscriptions")}
           ${nav("consumables.html", "耗材", active === "consumables")}
+          ${nav("coffee.html", "咖啡豆", active === "coffee")}
           <a class="nav-link" href="${REPO_URL}" target="_blank" rel="noopener">GitHub<span class="ext">↗</span></a>
         </nav>
       </div>
@@ -721,6 +788,124 @@ ${recordsTable(consumableRecords, "耗材 / 摘要")}
   });
 }
 
+// ---------- 咖啡豆页 ----------
+
+function coffeePage({ coffee, records, todayISO, builtAt, commit }) {
+  const inUse = coffee.inUse;
+  const finished = coffee.finished;
+  const all = [...inUse, ...finished];
+  const activeWeight = inUse.reduce((sum, c) => sum + c.weightG, 0);
+  const totalWeight = all.reduce((sum, c) => sum + c.weightG, 0);
+  const totalSpent = sumByCurrency(all, "amount");
+  const spentEntries = orderCurrencies(totalSpent);
+  const mainCurrency = spentEntries[0]?.currency || "CNY";
+  const totalAmount = totalSpent[mainCurrency] || 0;
+  const avgPerGram = totalWeight > 0 ? totalAmount / totalWeight : 0;
+  const activeDailyGrams = inUse.reduce((sum, c) => sum + c.dailyGrams, 0);
+  const dailyCostEntries = orderCurrencies(sumByCurrency(inUse, "dailyCost"));
+  const oldest = inUse.slice().sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+
+  const coffeeRecords = records.filter((r) => r.account.startsWith("Expenses:Coffee"));
+
+  const cards = inUse.length
+    ? `        <div class="con-grid">
+${inUse
+  .map(
+    (c) => `          <article class="con-card">
+            <div class="con-top">
+              ${logoHtml(c)}
+              <div>
+                <div class="con-name">${esc(c.name)}</div>
+                <div class="con-meta">购于 ${esc(c.date)} · ${fmtNumber(c.weightG)} g${c.channel ? ` · ${esc(c.channel)}` : ""}</div>
+              </div>
+            </div>
+            <div class="con-price">${fmtMoney(c.amount, c.currency)}<span class="con-per"> · ${fmtNumber(c.perGram)} 元/g</span></div>
+            <div class="con-foot">
+              <span>已用 <b data-days-since="${c.date}">${c.days}</b> 天</span>
+              <span>日均成本 <b>${fmtMoney(c.dailyCost, c.currency)}</b></span>
+            </div>
+            <div class="con-foot">
+              <span>重量 <b>${fmtNumber(c.weightG)} g</b></span>
+              <span>均摊消耗 <b>${fmtNumber(c.dailyGrams)} g/天</b></span>
+            </div>
+            ${c.note ? `<p class="con-note">${esc(c.note)}</p>` : ""}
+          </article>`
+  )
+  .join("\n")}
+        </div>`
+    : emptyState("暂无在用咖啡豆", "在 coffee.md 的「在用」表里加一行，下次构建就会出现。");
+
+  const finishedPanel = finished.length
+    ? `      <div class="panel table-wrap">
+        <table>
+          <thead>
+            <tr><th>咖啡豆</th><th>购买日</th><th>喝完日</th><th>用了多少天</th><th>消耗速度</th><th>使用成本</th><th>每克成本</th><th>备注</th></tr>
+          </thead>
+          <tbody>
+${finished
+  .map(
+    (c) => `          <tr>
+            <td class="t-title">${esc(c.name)}</td>
+            <td class="date">${esc(c.date)}</td>
+            <td class="date">${esc(c.drankAt)}</td>
+            <td>${c.days} 天</td>
+            <td class="num">${fmtNumber(c.dailyGrams)} g/天</td>
+            <td class="num">${fmtMoney(c.dailyCost, c.currency)}/天</td>
+            <td class="num">${fmtMoney(c.perGram, c.currency)}/g</td>
+            <td class="cell muted">${esc(c.note)}</td>
+          </tr>`
+  )
+  .join("\n")}
+          </tbody>
+        </table>
+      </div>`
+    : emptyState("还没有喝完记录", "喝完一包后，把它从 coffee.md 的「在用」移到「已喝完」并填上「喝完日」，页面会自动按实际天数计算消耗速度与使用成本。");
+
+  const body = `        <div class="page-head">
+          <h1>咖啡豆</h1>
+          <p class="subtitle">只记录咖啡豆：${inUse.length ? `在用 ${fmtNumber(activeWeight)} g，` : ""}按 <b>每克成本 = 价格 ÷ 重量</b>、<b>消耗速度 = 重量 ÷ 天数</b> 跟踪。</p>
+        </div>
+
+        <div class="stat-strip">
+${statCard({ label: "在用重量", value: inUse.length ? `${fmtNumber(activeWeight)}<span class="unit"> g</span>` : "—", sub: oldest ? `最早购于 ${oldest.date}` : "暂无在用" })}
+${statCard({ label: "均摊消耗速度", value: inUse.length ? `${fmtNumber(activeDailyGrams)}<span class="unit"> g/天</span>` : "—", accent: true, sub: inUse.length ? "按已用天数均摊，参考" : "—" })}
+${statCard({ label: "当前日均成本", value: dailyCostEntries[0] ? `${fmtMoney(dailyCostEntries[0].amount, dailyCostEntries[0].currency)}<span class="unit">/天</span>` : "—", sub: inUse.length ? `每克 ${fmtMoney(avgPerGram, mainCurrency)} · 每 100g ${fmtMoney(avgPerGram * 100, mainCurrency)}` : "—" })}
+${statCard({ label: "累计投入", value: spentEntries[0] ? fmtMoney(spentEntries[0].amount, spentEntries[0].currency) : "—", sub: `${inUse.length + finished.length} 次购买 · 共 ${fmtNumber(totalWeight)} g` })}
+        </div>
+
+        <section>
+          <h2>在用咖啡豆<span class="count">${inUse.length} 包</span></h2>
+${cards}
+        </section>
+
+        <section>
+          <h2>已喝完<span class="count">${finished.length} 包</span></h2>
+${finishedPanel}
+        </section>
+
+        <section>
+          <h2>账本中的咖啡豆支出<span class="count">${coffeeRecords.length} 条</span></h2>
+${recordsTable(coffeeRecords, "咖啡豆 / 摘要")}
+        </section>
+
+        <div class="note">
+          <div>
+            <b>口径：</b>在用包按购买日到今天均摊（消耗速度 = 重量 ÷ 已用天数，使用成本 = 价格 ÷ 已用天数），仅作参考；
+            在 coffee.md 的「已喝完」里填写喝完日后按实际天数计算。每克成本 = 价格 ÷ 重量。
+            页面数据来自 coffee.md 与账本 <code>Expenses:Coffee</code> 科目，金额不做汇率折算。
+          </div>
+        </div>`;
+
+  return layout({
+    title: "咖啡豆 · 个人账本",
+    description: `个人账本咖啡豆跟踪：${inUse.length ? `在用 ${fmtNumber(activeWeight)}g，` : ""}每克成本与消耗速度。`,
+    active: "coffee",
+    body,
+    builtAt,
+    commit,
+  });
+}
+
 // ---------- 主流程 ----------
 
 function resolveToday() {
@@ -751,6 +936,7 @@ function build() {
 
   const subs = loadSubscriptions(todayISO);
   const consumables = loadConsumables(todayISO);
+  const coffee = loadCoffee(todayISO);
   const records = loadExpenseRecords(subs.active, consumables.inUse);
 
   fs.rmSync(SITE_DIR, { recursive: true, force: true });
@@ -765,6 +951,10 @@ function build() {
       file: "consumables.html",
       html: consumablesPage({ consumables, records, todayISO, builtAt, commit }),
     },
+    {
+      file: "coffee.html",
+      html: coffeePage({ coffee, records, todayISO, builtAt, commit }),
+    },
   ];
   for (const page of pages) fs.writeFileSync(path.join(SITE_DIR, page.file), page.html, "utf8");
 
@@ -776,6 +966,7 @@ function build() {
   console.log(`✓ 站点已生成：${path.relative(ROOT, SITE_DIR)}/`);
   console.log(`  · index.html        订阅 ${subs.active.length} 项 / 扣费记录 ${subRecords.length} 条`);
   console.log(`  · consumables.html  耗材 ${consumables.inUse.length} 件 / 支出记录 ${records.filter((r) => r.account.startsWith("Expenses:Consumables")).length} 条`);
+  console.log(`  · coffee.html       咖啡豆 ${coffee.inUse.length} 包在用 / 支出记录 ${records.filter((r) => r.account.startsWith("Expenses:Coffee")).length} 条`);
   console.log(`  · 构建日期 ${todayISO}（Asia/Shanghai），提交 ${commit || "unknown"}`);
 }
 

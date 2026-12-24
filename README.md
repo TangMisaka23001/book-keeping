@@ -18,6 +18,7 @@ bookkeeping/
 │   ├── ledger.mjs            本地校验 + 报表（替代 beancount 官方工具）
 │   ├── ledger-core.mjs       解析核心（CLI 与站点生成器共用）
 │   ├── build-site.mjs        把账本 + 台账渲染成静态页面
+│   ├── phone_autopay.mjs     预存话费月租自动扣款 + 余额/不足检查
 │   ├── site/                 页面样式与脚本（styles.css / app.js）
 │   └── sync.sh               同步脚本（记账后手动执行）
 ├── .github/workflows/pages.yml  push 后自动构建并发布 GitHub Pages
@@ -122,6 +123,7 @@ npx --yes serve site        # 或直接用浏览器打开 site/index.html
 - **同一笔只记一次**：重复记录会让余额虚高，发现重复就删掉一条。
 - **信用卡**：消费记 `Liabilities:CreditCard` 负数（欠款增加），还款时两边都写（见 `transactions/2026-11.bean` 注释里的例子）。
 - **期初余额**：第一次用先把各账户实际余额录进去（对 `Equity:OpeningBalances`），之后才准。
+- **预存话费自动扣款**：`node tools/phone_autopay.mjs` 按 `subscriptions.md` 里「月付 + 话费余额（预存扣）+ 每月 1 号」的订阅补记当月（及漏记往月）月租扣款，并输出各卡余额与下次扣款是否不足；每月 1 号由 DSH 定时任务执行。
 - 本机没有 python/beancount/hledger，所以用 `tools/ledger.mjs` 校验；它能查配平、账户未 open、缺金额，够日常用。
 
 ## 记账口径备忘

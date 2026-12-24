@@ -13,3 +13,11 @@
 2026-12-24 * "家人新农合" "年付 680+550（共 1230），支付宝"
   Expenses:Subscription    1230.00 CNY
   Assets:Alipay            -1230.00 CNY
+
+2026-12-01 * "广电卡" "月租 35 元（从话费余额扣）"
+  Expenses:Phone                 35.00 CNY
+  Assets:PhoneBalance:Guangdian  -35.00 CNY
+
+2026-12-01 * "移动卡" "月租 8 元（从话费余额扣）"
+  Expenses:Phone                 8.00 CNY
+  Assets:PhoneBalance:Mobile     -8.00 CNY

@@ -13,6 +13,7 @@
     "balance": "node tools/ledger.mjs balance",
     "list": "node tools/ledger.mjs list",
     "build": "node tools/build-site.mjs",
+    "phone-autopay": "node tools/phone_autopay.mjs",
     "sync": "bash tools/sync.sh"
   },
   "license": "UNLICENSED"

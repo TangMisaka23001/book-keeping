@@ -21,3 +21,8 @@
 2026-12-01 * "移动卡" "月租 8 元（从话费余额扣）"
   Expenses:Phone                 8.00 CNY
   Assets:PhoneBalance:Mobile     -8.00 CNY
+
+;; 广电卡话费充值：2026-12-25 充 ¥50。
+2026-12-25 * "广电卡" "话费充值 ¥50，支付宝"
+  Assets:PhoneBalance:Guangdian       50.00 CNY
+  Assets:Alipay                      -50.00 CNY
